@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Şube Teftişi</title>
+<meta name="description" content="Kapanış saatinde banka şubelerine giren müfettişsiniz. Beş şube, beş dosya, sıfır mahcubiyet. Tarayıcıda oynanan komik bir teftiş oyunu.">
+<meta name="theme-color" content="#1d1930">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="Şube Teftişi">
+<meta property="og:description" content="Beş şube, beş dosya, sıfır mahcubiyet. Tarayıcıda oynanan komik bir teftiş oyunu.">
+<meta property="og:image" content="https://seawolf1971.github.io/teftis/kapak.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: Baloo; src: url(baloo.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
+#canvas { display: block; outline: none; touch-action: none; }
+#yukleme { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; box-sizing: border-box; text-align: center; background: #1d1930; color: #f6ecd6; font: 500 22px/1.35 Baloo, "Trebuchet MS", sans-serif; }
+#yukleme img { width: clamp(84px, 16vh, 140px); }
+#yukleme h1 { margin: 0; color: #f2b134; font-size: clamp(42px, 9vh, 84px); font-weight: 750; line-height: 1; }
+#yukleme p { margin: 0; max-width: 34em; }
+#cubuk { width: min(420px, 78vw); height: 14px; border-radius: 7px; background: #3a3354; overflow: hidden; }
+#cubuk div { width: 0; height: 100%; border-radius: 7px; background: #f2b134; }
+#yukleme button { border: 0; border-radius: 14px; padding: 10px 26px; background: #2f7d5b; color: #f6ecd6; font: inherit; font-weight: 700; cursor: pointer; }
+#yukleme button:focus-visible { outline: 3px solid #f2b134; outline-offset: 3px; }
+[hidden] { display: none !important; }
+</style>
+
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Tarayıcınız bu oyunu açamıyor.</canvas>
+<main id="yukleme">
+<img src="icon.svg" alt="">
+<h1>ŞUBE TEFTİŞİ</h1>
+<div id="cubuk" role="progressbar" aria-label="Yükleniyor" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+<p id="yazi" aria-live="polite">Çay demleniyor, dosyalar hazırlanıyor...</p>
+<button id="dugme" type="button" hidden></button>
+<noscript><p>Oyunun açılması için JavaScript gerekiyor.</p></noscript>
+</main>
+<script src="index.js"></script>
+<script>
+(() => {
+	const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":4434136,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const ekran = document.getElementById('yukleme');
+	const cubuk = document.getElementById('cubuk');
+	const yazi = document.getElementById('yazi');
+	const dugme = document.getElementById('dugme');
+
+	function sor(metin, dugmeYazisi, is) {
+		cubuk.hidden = true;
+		yazi.textContent = metin;
+		dugme.textContent = dugmeYazisi;
+		dugme.onclick = is;
+		dugme.hidden = false;
+	}
+
+	function hata(e) {
+		console.error(e);
+		sor('Oyun açılamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.', 'Yeniden dene', () => location.reload());
+	}
+
+	// Motor dosyası sunucuda sıkıştırılmış durur (32 MB yerine 10 MB iner), burada açılır.
+	const asilFetch = window.fetch.bind(window);
+	window.fetch = async (adres, ayar) => {
+		if (!String(adres.url || adres).endsWith('index.wasm')) return asilFetch(adres, ayar);
+		const y = await asilFetch('index.wasm.gz', ayar);
+		if (!y.ok) return y;
+		return new Response(y.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } });
+	};
+
+	// Tam ekranda Esc, masaüstündeki gibi oyuna gider (destekleyen tarayıcılarda).
+	document.addEventListener('fullscreenchange', () => {
+		if (!navigator.keyboard || !navigator.keyboard.lock) return;
+		if (document.fullscreenElement) navigator.keyboard.lock(['Escape']).catch(() => {});
+		else navigator.keyboard.unlock();
+	});
+
+	function basla() {
+		dugme.hidden = true;
+		cubuk.hidden = false;
+		yazi.textContent = 'Çay demleniyor, dosyalar hazırlanıyor...';
+		new Engine(CONFIG).startGame({
+			onProgress: (inen, toplam) => {
+				if (toplam <= 0) return;
+				const y = Math.min(100, Math.round(inen / toplam * 100));
+				cubuk.firstElementChild.style.width = y + '%';
+				cubuk.setAttribute('aria-valuenow', y);
+				if (y === 100) yazi.textContent = 'Şubenin kapısı açılıyor...';
+			},
+		}).then(() => {
+			ekran.remove();
+			document.getElementById('canvas').focus();
+		}, hata);
+	}
+
+	if (Engine.getMissingFeatures({ threads: false }).length || !window.DecompressionStream) {
+		cubuk.hidden = true;
+		yazi.textContent = 'Tarayıcınız bu oyunu açamıyor. Chrome, Edge, Firefox veya Safari\'nin güncel sürümüyle deneyin.';
+	} else if (!matchMedia('(any-pointer: fine)').matches) {
+		sor('Bu oyun klavye ve fareyle oynanır. En iyisi bilgisayardan açmak.', 'Yine de aç', basla);
+	} else {
+		basla();
+	}
+})();
+</script>
+</body>
+</html>
+
