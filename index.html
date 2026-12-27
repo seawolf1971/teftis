@@ -29,7 +29,7 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 .mobil, .mobil body { position: fixed; inset: 0; width: 100%; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .mobil #yukleme { gap: 10px; padding: 16px max(24px, env(safe-area-inset-left)); font-size: 18px; }
 .mobil #yukleme button { padding: 14px 34px; font-size: 22px; }
-#ipucu { font-size: 15px; opacity: .8; }
+.mobil #yukleme #tam { background: #3a3354; padding: 10px 24px; font-size: 18px; }
 #cevir { display: none; position: fixed; inset: 0; z-index: 2; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 28px; box-sizing: border-box; text-align: center; background: #1d1930; color: #f6ecd6; font: 500 20px/1.4 Baloo, "Trebuchet MS", sans-serif; }
 #cevir b { color: #f2b134; font-size: 28px; line-height: 1.15; }
 #cevir p { margin: 0; max-width: 20em; }
@@ -37,6 +37,16 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 @keyframes cevir { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 @media (prefers-reduced-motion: reduce) { #cevir i { animation: none; transform: rotate(-90deg); } }
 @media (orientation: portrait) { .oyunda #cevir { display: flex; } }
+#rehber { display: none; position: fixed; inset: 0; z-index: 3; align-items: center; justify-content: center; padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); box-sizing: border-box; background: rgba(29, 25, 48, .94); color: #f6ecd6; font: 500 17px/1.3 Baloo, "Trebuchet MS", sans-serif; overflow: auto; }
+#rehber.acik { display: flex; }
+#rehber > div { max-width: 600px; margin: auto; }
+#rehber h2 { margin: 0 0 4px; color: #f2b134; font-size: 25px; line-height: 1.1; }
+#rehber p { margin: 0 0 8px; }
+#rehber ol { list-style: none; margin: 0 0 12px; padding: 0; counter-reset: adim; }
+#rehber li { counter-increment: adim; display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(246, 236, 214, .16); }
+#rehber li::before { content: counter(adim); flex: none; width: 28px; height: 28px; border-radius: 50%; background: #f2b134; color: #1d1930; font-weight: 800; text-align: center; line-height: 28px; }
+#rehber svg { width: 1.35em; height: 1.35em; vertical-align: -.3em; fill: none; stroke: #7db7ff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#rehber button { border: 0; border-radius: 14px; padding: 11px 30px; background: #2f7d5b; color: #f6ecd6; font: inherit; font-size: 19px; font-weight: 700; }
 #kenar { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 [hidden] { display: none !important; }
 </style>
@@ -50,15 +60,58 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 <div id="cubuk" role="progressbar" aria-label="Yükleniyor" aria-valuemin="0" aria-valuemax="100"><div></div></div>
 <p id="yazi" aria-live="polite">Çay demleniyor, dosyalar hazırlanıyor...</p>
 <button id="dugme" type="button" hidden></button>
-<p id="ipucu" hidden>Tam ekran oynamak için: Paylaş, sonra Ana Ekrana Ekle.</p>
+<button id="tam" type="button" hidden>Tam ekran oyna</button>
 <noscript><p>Oyunun açılması için JavaScript gerekiyor.</p></noscript>
 </main>
 <div id="cevir" role="status"><i></i><b>Telefonu yan çevirin</b><p>Teftiş geniş ekranda yapılır. Dönmüyorsa telefonun ekran döndürme kilidini kapatın.</p></div>
+<div id="rehber" role="dialog" aria-modal="true" aria-label="Tam ekran"><div>
+<h2>iPhone'da tam ekran</h2>
+<p>iPhone, internet sayfalarının tam ekran olmasına izin vermiyor. Oyunu ana ekrana ekleyince tam ekran açılır.</p>
+<ol>
+<li><span id="adim1"></span></li>
+<li><span>Listeyi kaydırıp <b>Ana Ekrana Ekle</b> satırına, sonra <b>Ekle</b>'ye dokunun.</span></li>
+<li><span>Ana ekranda beliren <b>Şube Teftişi</b> simgesinden açın.</span></li>
+</ol>
+<button type="button" id="rehberKapat">Anladım</button>
+</div></div>
 <div id="kenar"></div>
-<script src="index.js"></script>
+<script>
+// İndirme burada, motorun kendi betiği beklenmeden başlar. Dosyalar cihazda saklanır, ikinci açılışta yeniden inmez.
+const teftisDosya = (() => {
+	const surum = '08cc4a6a2c';
+	let br = false;
+	try { new DecompressionStream('brotli'); br = true; } catch { /* gz kullanılır */ }
+	const kutu = (async () => {
+		try {
+			const k = await caches.open('teftis');
+			for (const r of await k.keys()) if (!r.url.endsWith('?' + surum)) k.delete(r);
+			return k;
+		} catch { return null; }   // gizli pencere
+	})();
+	const getir = async (ad) => {
+		const adres = ad + '.pck?' + surum;
+		const k = await kutu;
+		const eski = k && await k.match(adres).catch(() => null);
+		if (eski) return eski;
+		const y = await fetch(adres);
+		if (y.ok && k) k.put(adres, y.clone()).catch(() => {});
+		return y;
+	};
+	const ac = async (ad, tur) => {
+		const y = await getir(ad + (br ? '-br' : ''));
+		if (!y.ok || !y.body) return y;
+		return new Response(y.body.pipeThrough(new DecompressionStream(br ? 'brotli' : 'gzip')), { headers: { 'Content-Type': tur } });
+	};
+	if (!window.DecompressionStream) return { getir };
+	const ilk = { 'index.wasm': ac('motor', 'application/wasm'), 'index.pck': ac('oyun', 'application/octet-stream') };
+	for (const s of Object.values(ilk)) s.catch(() => {});
+	return { getir, ilk };
+})();
+</script>
+<script src="index.js?08cc4a6a2c"></script>
 <script>
 (() => {
-	const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":4478280,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1735620,"index.wasm":23145922},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 	const ekran = document.getElementById('yukleme');
 	const cubuk = document.getElementById('cubuk');
 	const yazi = document.getElementById('yazi');
@@ -68,6 +121,8 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 	const ua = navigator.userAgent;
 	const mobil = /Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
 		|| (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
+	const iphone = /iPhone|iPod/.test(ua);
+	const ios = iphone || /iPad/.test(ua) || (mobil && /Macintosh/.test(ua));
 	const sesler = [];
 
 	function telefonuHazirla() {
@@ -111,12 +166,28 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 		if (document.fullscreenElement && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
 	}
 
+	// Oyunun sorduğu durum: 0 düğme gerekmez, 1 açılabilir, 2 açık, 3 iPhone (yalnızca ana ekrandan tam ekran olur).
+	const anaEkran = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+	window.teftisTam = () => document.fullscreenElement ? 2 : anaEkran() ? 0 : document.fullscreenEnabled ? 1 : iphone ? 3 : 0;
+	window.teftisTamEkran = () => {
+		const d = window.teftisTam();
+		if (d === 1) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(yanCevir, () => {});
+		else if (d === 2) document.exitFullscreen().catch(() => {});
+		else if (d === 3) document.getElementById('rehber').classList.add('acik');
+	};
+	const paylas = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
+	document.getElementById('adim1').innerHTML = /CriOS/.test(ua)
+		? 'Adres çubuğundaki <b>Paylaş</b> ' + paylas + ' simgesine dokunun.'
+		: 'Safari\'nin <b>Paylaş</b> ' + paylas + ' simgesine dokunun. Göremiyorsanız önce <b>•••</b> düğmesine dokunun.';
+	document.getElementById('rehberKapat').onclick = () => document.getElementById('rehber').classList.remove('acik');
+
 	// Tam ekran ve ses, tarayıcıda ancak bir dokunuşla açılır.
 	function telefondaBaslat() {
-		const tamEkran = document.fullscreenEnabled;
-		document.getElementById('ipucu').hidden = tamEkran || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+		const tam = document.getElementById('tam');
+		tam.hidden = window.teftisTam() !== 3;
+		tam.onclick = window.teftisTamEkran;
 		sor('Şube hazır. Telefonu yan tutun.', 'Dokun ve başla', () => {
-			if (tamEkran) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(yanCevir, () => {});
+			if (window.teftisTam() === 1) window.teftisTamEkran();
 			document.body.classList.add('oyunda');
 			ekran.remove();
 		});
@@ -135,15 +206,27 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 		sor('Oyun açılamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.', 'Yeniden dene', () => location.reload());
 	}
 
-	// Motor dosyası sunucuda sıkıştırılmış durur (32 MB yerine 10 MB iner), burada açılır.
-	// Adı bilerek .gz değil: bazı indirme yöneticileri .gz isteklerini tarayıcının elinden alıyor ve oyun açılmıyor.
+	// Motor ve oyun dosyası sunucuda sıkıştırılmış durur, inerken açılır.
+	// Adları bilerek .gz değil: bazı indirme yöneticileri .gz isteklerini tarayıcının elinden alıyor ve oyun açılmıyor.
 	const asilFetch = window.fetch.bind(window);
-	window.fetch = async (adres, ayar) => {
-		if (!String(adres.url || adres).endsWith('index.wasm')) return asilFetch(adres, ayar);
-		const y = await asilFetch('motor.pck', ayar);
-		if (!y.ok) return y;
-		return new Response(y.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } });
+	window.fetch = (adres, ayar) => {
+		const ad = String(adres.url || adres).split('?')[0].split('/').pop();
+		return teftisDosya.ilk && teftisDosya.ilk[ad] ? teftisDosya.ilk[ad] : asilFetch(adres, ayar);
 	};
+
+	// Müzik oyun açıldıktan sonra iner; açılış onu beklemez.
+	async function muzigiGetir(motor) {
+		for (let i = 0; i < 3; i++) {
+			try {
+				const y = await teftisDosya.getir('muzik');
+				if (!y.ok) throw new Error(y.status);
+				motor.copyToFS('/tmp/muzik.pck', await y.arrayBuffer());
+				window.teftisMuzik = true;
+				return;
+			} catch (e) { console.warn('müzik inmedi', e); }
+			await new Promise((r) => setTimeout(r, 4000));
+		}
+	}
 
 	// Tam ekranda Esc, masaüstündeki gibi oyuna gider (destekleyen tarayıcılarda).
 	document.addEventListener('fullscreenchange', () => {
@@ -156,7 +239,8 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 		dugme.hidden = true;
 		cubuk.hidden = false;
 		yazi.textContent = 'Çay demleniyor, dosyalar hazırlanıyor...';
-		new Engine(mobil ? { ...CONFIG, args: ['--', '--touch'] } : CONFIG).startGame({
+		const motor = new Engine(mobil ? { ...CONFIG, args: ['--', '--touch', ...(ios ? ['--ios'] : [])] } : CONFIG);
+		motor.startGame({
 			onProgress: (inen, toplam) => {
 				if (toplam <= 0 || !dugme.hidden) return;   // Başlat düğmesi çıktıysa yazıyı ezme
 				const y = Math.min(100, Math.round(inen / toplam * 100));
@@ -165,6 +249,7 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 				if (y === 100) yazi.textContent = 'Şubenin kapısı açılıyor...';
 			},
 		}).then(() => {
+			muzigiGetir(motor);
 			if (mobil) {
 				telefondaBaslat();
 				return;

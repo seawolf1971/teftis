@@ -15,7 +15,7 @@ Kapanış saatinde banka şubelerine giren müfettişi oynadığınız komik bir
 | R | Raporu yaz |
 | Esc / F11 | Duraklat / tam ekran |
 
-Telefonda ekranı yan tutun: sol başparmak yürütür, sağ başparmak baktırır. İncelemek için nesneye ya da kişiye dokunun, Müfettiş Bakışı için göz düğmesine basılı tutun.
+Telefonda ekranı yan tutun: sol başparmak yürütür, sağ başparmak baktırır. İncelemek için nesneye ya da kişiye dokunun (uzaktaysa oraya yürür), Müfettiş Bakışı için göz düğmesine basılı tutun. Sağ üstteki düğme tam ekran açar; iPhone'da bunun için oyunu ana ekrana ekleyin.
 
 Bu repoda yalnızca oyunun web'de yayınlanan dosyaları durur.
 Banka, şube, kişiler ve işlem kuralları kurgusaldır.
