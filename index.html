@@ -158,7 +158,7 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 		yazi.textContent = 'Çay demleniyor, dosyalar hazırlanıyor...';
 		new Engine(mobil ? { ...CONFIG, args: ['--', '--touch'] } : CONFIG).startGame({
 			onProgress: (inen, toplam) => {
-				if (toplam <= 0) return;
+				if (toplam <= 0 || !dugme.hidden) return;   // Başlat düğmesi çıktıysa yazıyı ezme
 				const y = Math.min(100, Math.round(inen / toplam * 100));
 				cubuk.firstElementChild.style.width = y + '%';
 				cubuk.setAttribute('aria-valuenow', y);
