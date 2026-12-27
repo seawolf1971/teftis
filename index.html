@@ -62,10 +62,11 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 	}
 
 	// Motor dosyası sunucuda sıkıştırılmış durur (32 MB yerine 10 MB iner), burada açılır.
+	// Adı bilerek .gz değil: bazı indirme yöneticileri .gz isteklerini tarayıcının elinden alıyor ve oyun açılmıyor.
 	const asilFetch = window.fetch.bind(window);
 	window.fetch = async (adres, ayar) => {
 		if (!String(adres.url || adres).endsWith('index.wasm')) return asilFetch(adres, ayar);
-		const y = await asilFetch('index.wasm.gz', ayar);
+		const y = await asilFetch('motor.pck', ayar);
 		if (!y.ok) return y;
 		return new Response(y.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } });
 	};
