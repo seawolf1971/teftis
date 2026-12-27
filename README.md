@@ -2,7 +2,7 @@
 
 Kapanış saatinde banka şubelerine giren müfettişi oynadığınız komik bir teftiş oyunu. Beş şube, beş dosya, sıfır mahcubiyet.
 
-**[Tarayıcıda oyna](https://seawolf1971.github.io/teftis/)** (bilgisayar, klavye ve fare gerekir)
+**[Tarayıcıda oyna](https://seawolf1971.github.io/teftis/)** (bilgisayarda klavye ve fareyle, telefonda ve tablette dokunarak)
 
 ![Şube Teftişi](kapak.jpg)
 
@@ -14,6 +14,8 @@ Kapanış saatinde banka şubelerine giren müfettişi oynadığınız komik bir
 | Tab | Müfettiş defteri |
 | R | Raporu yaz |
 | Esc / F11 | Duraklat / tam ekran |
+
+Telefonda ekranı yan tutun: sol başparmak yürütür, sağ başparmak baktırır. İncelemek için nesneye ya da kişiye dokunun, Müfettiş Bakışı için göz düğmesine basılı tutun.
 
 Bu repoda yalnızca oyunun web'de yayınlanan dosyaları durur.
 Banka, şube, kişiler ve işlem kuralları kurgusaldır.

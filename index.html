@@ -25,6 +25,19 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 #cubuk div { width: 0; height: 100%; border-radius: 7px; background: #f2b134; }
 #yukleme button { border: 0; border-radius: 14px; padding: 10px 26px; background: #2f7d5b; color: #f6ecd6; font: inherit; font-weight: 700; cursor: pointer; }
 #yukleme button:focus-visible { outline: 3px solid #f2b134; outline-offset: 3px; }
+/* Yalnızca telefon ve tablet */
+.mobil, .mobil body { position: fixed; inset: 0; width: 100%; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.mobil #yukleme { gap: 10px; padding: 16px max(24px, env(safe-area-inset-left)); font-size: 18px; }
+.mobil #yukleme button { padding: 14px 34px; font-size: 22px; }
+#ipucu { font-size: 15px; opacity: .8; }
+#cevir { display: none; position: fixed; inset: 0; z-index: 2; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 28px; box-sizing: border-box; text-align: center; background: #1d1930; color: #f6ecd6; font: 500 20px/1.4 Baloo, "Trebuchet MS", sans-serif; }
+#cevir b { color: #f2b134; font-size: 28px; line-height: 1.15; }
+#cevir p { margin: 0; max-width: 20em; }
+#cevir i { width: 62px; height: 108px; border: 5px solid #f2b134; border-radius: 14px; box-sizing: border-box; animation: cevir 2.4s ease-in-out infinite; }
+@keyframes cevir { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { #cevir i { animation: none; transform: rotate(-90deg); } }
+@media (orientation: portrait) { .oyunda #cevir { display: flex; } }
+#kenar { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 [hidden] { display: none !important; }
 </style>
 
@@ -37,16 +50,77 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 <div id="cubuk" role="progressbar" aria-label="Yükleniyor" aria-valuemin="0" aria-valuemax="100"><div></div></div>
 <p id="yazi" aria-live="polite">Çay demleniyor, dosyalar hazırlanıyor...</p>
 <button id="dugme" type="button" hidden></button>
+<p id="ipucu" hidden>Tam ekran oynamak için: Paylaş, sonra Ana Ekrana Ekle.</p>
 <noscript><p>Oyunun açılması için JavaScript gerekiyor.</p></noscript>
 </main>
+<div id="cevir" role="status"><i></i><b>Telefonu yan çevirin</b><p>Teftiş geniş ekranda yapılır. Dönmüyorsa telefonun ekran döndürme kilidini kapatın.</p></div>
+<div id="kenar"></div>
 <script src="index.js"></script>
 <script>
 (() => {
-	const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":4434136,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":4478280,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 	const ekran = document.getElementById('yukleme');
 	const cubuk = document.getElementById('cubuk');
 	const yazi = document.getElementById('yazi');
 	const dugme = document.getElementById('dugme');
+
+	// Telefon ve tablet: aynı oyun, dokunmatik kumanda ve arayüzle açılır (--touch). Bilgisayarda bu bölümlerin hiçbiri çalışmaz.
+	const ua = navigator.userAgent;
+	const mobil = /Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+		|| (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
+	const sesler = [];
+
+	function telefonuHazirla() {
+		document.documentElement.classList.add('mobil');
+		document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+		for (const [ad, deger] of [['manifest', 'oyun.webmanifest'], ['apple-touch-icon', 'ikon-180.png']]) {
+			const l = document.createElement('link');
+			l.rel = ad;
+			l.href = deger;
+			document.head.append(l);
+		}
+		for (const [ad, deger] of [['mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-title', 'Şube Teftişi'], ['apple-mobile-web-app-status-bar-style', 'black-translucent']]) {
+			const m = document.createElement('meta');
+			m.name = ad;
+			m.content = deger;
+			document.head.append(m);
+		}
+		// Çentik payları; oyun düğmeleri bunun içine çizer.
+		window.teftisKenar = () => {
+			const k = getComputedStyle(document.getElementById('kenar'));
+			return [k.paddingLeft, k.paddingTop, k.paddingRight, k.paddingBottom].map(parseFloat).join(',');
+		};
+		// Başka uygulamaya geçince müzik sussun, dönünce sürsün.
+		const Asil = window.AudioContext || window.webkitAudioContext;
+		if (Asil) window.AudioContext = class extends Asil { constructor(...a) { super(...a); sesler.push(this); } };
+		if (navigator.audioSession) navigator.audioSession.type = 'playback';
+		const sesAc = () => { if (!document.hidden) sesler.forEach((s) => { if (s.state !== 'running') s.resume().catch(() => {}); }); };
+		document.addEventListener('visibilitychange', () => { if (document.hidden) sesler.forEach((s) => s.suspend().catch(() => {})); else sesAc(); });
+		document.addEventListener('touchend', sesAc, { passive: true, capture: true });
+		document.addEventListener('fullscreenchange', yanCevir);
+		document.addEventListener('contextmenu', (e) => e.preventDefault());
+		window.addEventListener('webglcontextlost', (e) => {
+			e.stopImmediatePropagation();
+			document.body.append(ekran);
+			document.body.classList.remove('oyunda');
+			sor('Telefon oyunun belleğini boşalttı. Puanlarınız duruyor.', 'Yeniden aç', () => location.reload());
+		}, true);
+	}
+
+	function yanCevir() {
+		if (document.fullscreenElement && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+	}
+
+	// Tam ekran ve ses, tarayıcıda ancak bir dokunuşla açılır.
+	function telefondaBaslat() {
+		const tamEkran = document.fullscreenEnabled;
+		document.getElementById('ipucu').hidden = tamEkran || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+		sor('Şube hazır. Telefonu yan tutun.', 'Dokun ve başla', () => {
+			if (tamEkran) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(yanCevir, () => {});
+			document.body.classList.add('oyunda');
+			ekran.remove();
+		});
+	}
 
 	function sor(metin, dugmeYazisi, is) {
 		cubuk.hidden = true;
@@ -82,7 +156,7 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 		dugme.hidden = true;
 		cubuk.hidden = false;
 		yazi.textContent = 'Çay demleniyor, dosyalar hazırlanıyor...';
-		new Engine(CONFIG).startGame({
+		new Engine(mobil ? { ...CONFIG, args: ['--', '--touch'] } : CONFIG).startGame({
 			onProgress: (inen, toplam) => {
 				if (toplam <= 0) return;
 				const y = Math.min(100, Math.round(inen / toplam * 100));
@@ -91,16 +165,19 @@ html, body { margin: 0; height: 100%; background: #1d1930; overflow: hidden; }
 				if (y === 100) yazi.textContent = 'Şubenin kapısı açılıyor...';
 			},
 		}).then(() => {
+			if (mobil) {
+				telefondaBaslat();
+				return;
+			}
 			ekran.remove();
 			document.getElementById('canvas').focus();
 		}, hata);
 	}
 
+	if (mobil) telefonuHazirla();
 	if (Engine.getMissingFeatures({ threads: false }).length || !window.DecompressionStream) {
 		cubuk.hidden = true;
 		yazi.textContent = 'Tarayıcınız bu oyunu açamıyor. Chrome, Edge, Firefox veya Safari\'nin güncel sürümüyle deneyin.';
-	} else if (!matchMedia('(any-pointer: fine)').matches) {
-		sor('Bu oyun klavye ve fareyle oynanır. En iyisi bilgisayardan açmak.', 'Yine de aç', basla);
 	} else {
 		basla();
 	}
